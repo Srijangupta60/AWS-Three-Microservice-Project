@@ -521,3 +521,43 @@ At each major milestone, update:
 - Completed and remaining roadmap items.
 
 The goal is to make MEDICAP reproducible and understandable for developers who have never worked on the project before.
+
+## Checkout and Payment Features
+
+MEDICAP includes a simulated checkout and payment workflow integrated with the Payment Service.
+
+### Features
+
+- Checkout page with an order summary.
+- Dummy payment methods:
+  - UPI
+  - Credit/Debit Card
+  - Cash on Delivery
+- Payment processing through the Payment Service.
+- Automatic cart clearing after successful payment.
+- Payment success confirmation with order and transaction details.
+- PDF payment receipt generation and download.
+- Payment history for the logged-in customer.
+- Receipt downloads from payment history.
+
+### Payment Receipt
+
+Each successful dummy payment generates a PDF receipt containing:
+
+- MEDICAP branding and logo.
+- Customer name and email.
+- Order ID and transaction ID.
+- Transaction date and time.
+- Payment method and payment status.
+- Medicine names, quantities, and unit prices.
+- Subtotal and total amount.
+
+### Payment API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/payments` | Process a dummy payment |
+| GET | `/api/payments` | Retrieve customer payment history |
+| GET | `/api/payments/:transactionId/receipt` | Download PDF receipt |
+
+**Note:** Payments are simulated for learning purposes. No real payment gateway or money transfer is involved. Payment records are stored in memory and reset when the Payment Service restarts.
