@@ -1,10 +1,10 @@
 # MEDICAP — Three-Microservice Application
 
-MEDICAP is a learning-focused microservices project demonstrating how to build a customer-facing application using three independent backend microservices and one shared React frontend.
+MEDICAP is a learning-focused microservices project demonstrating how to build a customer-facing medicine shopping application using three independent backend microservices and one shared React frontend.
 
 The project is developed step by step, with an emphasis on reproducible setup, clear architecture, and practical DevOps learning.
 
-**Project status:** Backend foundation and customer-facing login/dashboard are implemented. Shopping cart frontend integration and subsequent containerization and deployment stages are in progress or planned.
+**Project status:** All three backend microservices and the shared React frontend are implemented. The complete customer workflow has been tested successfully using Docker Compose. Kubernetes, Istio, and CI/CD are planned next.
 
 ## Table of Contents
 
@@ -16,11 +16,14 @@ The project is developed step by step, with an emphasis on reproducible setup, c
 - [Microservice Responsibilities](#microservice-responsibilities)
 - [API Endpoints](#api-endpoints)
 - [Application Workflows](#application-workflows)
-- [Local Setup](#local-setup)
-- [Environment Configuration](#environment-configuration)
+- [Local Development Setup](#local-development-setup)
+- [Docker and Docker Compose](#docker-and-docker-compose)
+- [Environment Configuration and Security](#environment-configuration-and-security)
 - [Current Limitations](#current-limitations)
 - [Roadmap](#roadmap)
 - [Contributing](#contributing)
+
+---
 
 ## Project Overview
 
@@ -29,6 +32,9 @@ MEDICAP is an online medicine platform where customers can:
 - Register and log in.
 - Browse available medicines.
 - Add medicines to a shopping cart.
+- Update cart quantities.
+- Remove medicines from the cart.
+- View cart totals.
 - Complete a simulated payment.
 - View their payment history.
 - Download PDF payment receipts.
@@ -40,7 +46,8 @@ The project also demonstrates:
 - JWT-based authentication and authorization.
 - Frontend-to-backend integration.
 - Inter-service communication.
-- Docker containerization (planned).
+- Docker containerization.
+- Docker Compose orchestration.
 - Kubernetes deployment (planned).
 - Istio service mesh (planned).
 - CI/CD automation (planned).
@@ -56,9 +63,30 @@ MEDICAP follows this architecture:
 | Auth Service | Registration, login, JWT authentication | 5001 |
 | Medicine Service | Medicine catalog and shopping cart | 5002 |
 | Payment Service | Dummy payments, payment history, PDF receipts | 5003 |
-| React Frontend | Shared customer interface | 5173 or 5174 |
+| React Frontend | Shared customer interface | 3000 (Docker), 5173/5174 (Vite development) |
 
-The React frontend communicates with the three backend services through their APIs.
+### Architecture Overview
+
+```text
+                    CUSTOMER
+                       |
+                       |
+                React Frontend
+                 (Nginx :80)
+                 Host Port 3000
+                       |
+          ------------ | ------------
+          |            |            |
+          v            v            v
+      Auth Service  Medicine     Payment
+        :5001       Service      Service
+                    :5002         :5003
+                                   |
+                                   |
+                        Inter-Service Requests
+                                   |
+                         Auth + Medicine APIs
+```
 
 ### Why one shared frontend?
 
@@ -67,6 +95,15 @@ Microservices do not require one frontend per backend service.
 MEDICAP has one customer-facing application, so we use a shared React frontend. Each backend service independently manages its own business responsibilities and APIs.
 
 This keeps the user experience consistent while allowing backend services to be developed and deployed independently.
+
+### Authentication and Service Communication
+
+- The Auth Service handles customer registration, login, and JWT generation.
+- The Medicine Service verifies JWTs for protected cart operations.
+- The Payment Service uses the JWT to retrieve customer information and communicate with the other backend services.
+- The frontend sends authenticated requests to the relevant backend APIs.
+
+JWT authentication handles customer identity and authorization. Service-to-service security and traffic management can be explored later using Istio.
 
 ## Technology Stack
 
@@ -77,11 +114,13 @@ This keeps the user experience consistent while allowing backend services to be 
 | Authentication | JSON Web Tokens, bcrypt |
 | Communication | REST APIs, HTTP |
 | PDF generation | PDFKit |
+| Containerization | Docker |
+| Container orchestration | Docker Compose |
+| Frontend web server | Nginx |
 | Development | npm, Git |
-| Containerization | Docker — planned |
-| Orchestration | Kubernetes — planned |
-| Service mesh | Istio — planned |
-| CI/CD | Planned |
+| Future orchestration | Kubernetes |
+| Future service mesh | Istio |
+| Future CI/CD | CI/CD pipelines |
 
 ## Implementation Status
 
@@ -101,6 +140,8 @@ Implemented:
 - Admin-only dashboard endpoint.
 - Customer profile endpoint.
 - Customer profile response excludes password hashes.
+
+**Port:** 5001
 
 ### 2. Medicine Service
 
@@ -130,6 +171,8 @@ Current sample catalog:
 
 The current cart implementation allows a maximum of five units per medicine.
 
+**Port:** 5002
+
 ### 3. Payment Service
 
 Location: `services/payment-service/`
@@ -148,15 +191,18 @@ Implemented:
 
 PDF receipts contain:
 
+- MEDICAP branding and logo.
 - Customer details.
 - Order ID and transaction ID.
 - Date and time.
 - Payment method and status.
 - Purchased item names.
 - Quantities and unit prices.
-- Total amount.
+- Subtotal and total amount.
 
 **Important:** This project uses simulated payments. It does not process real money or integrate a real payment gateway.
+
+**Port:** 5003
 
 ### 4. Shared React Frontend
 
@@ -174,13 +220,22 @@ Implemented:
 - Logout functionality.
 - Medicine catalog integration with Medicine Service.
 - Responsive medicine cards.
+- Add to Cart functionality.
+- Shopping cart view and quantity management.
+- Checkout and order summary.
+- Dummy payment methods.
+- Payment success confirmation.
+- Payment history.
+- PDF receipt download.
 - Original MEDICAP logo and application branding.
 
-The Add to Cart button is currently a placeholder. Frontend cart integration is the next implementation stage.
+The frontend is built using Vite and served through Nginx in its Docker container.
+
+**Docker access:** `http://localhost:3000`
 
 ## Repository Structure
 
-The project is organized around three backend services and one frontend:
+The project is organized around three independent backend services and one shared frontend.
 
 ```text
 AWS-Three-Microservice-Project/
@@ -195,39 +250,56 @@ AWS-Three-Microservice-Project/
 │   │   ├── App.css
 │   │   ├── index.css
 │   │   └── main.jsx
+│   ├── Dockerfile
+│   ├── .dockerignore
 │   └── package.json
 │
 ├── services/
+│   │
 │   ├── auth-service/
-│   │   └── src/
-│   │       ├── config/
-│   │       ├── controllers/
-│   │       ├── middleware/
-│   │       ├── routes/
-│   │       └── server.js
+│   │   ├── src/
+│   │   │   ├── config/
+│   │   │   ├── controllers/
+│   │   │   ├── middleware/
+│   │   │   ├── routes/
+│   │   │   └── server.js
+│   │   ├── Dockerfile
+│   │   ├── .dockerignore
+│   │   ├── .env
+│   │   └── package.json
 │   │
 │   ├── medicine-service/
-│   │   └── src/
-│   │       ├── config/
-│   │       ├── controllers/
-│   │       ├── middleware/
-│   │       ├── routes/
-│   │       └── server.js
+│   │   ├── src/
+│   │   │   ├── config/
+│   │   │   ├── controllers/
+│   │   │   ├── middleware/
+│   │   │   ├── routes/
+│   │   │   └── server.js
+│   │   ├── Dockerfile
+│   │   ├── .dockerignore
+│   │   ├── .env
+│   │   └── package.json
 │   │
 │   └── payment-service/
 │       ├── assets/
 │       │   └── medicap-logo.png
-│       └── src/
-│           ├── config/
-│           ├── controllers/
-│           ├── middleware/
-│           ├── routes/
-│           └── server.js
+│       ├── src/
+│       │   ├── config/
+│       │   ├── controllers/
+│       │   ├── middleware/
+│       │   ├── routes/
+│       │   └── server.js
+│       ├── Dockerfile
+│       ├── .dockerignore
+│       ├── .env
+│       └── package.json
 │
-└── README.md
+├── docker-compose.yml
+├── README.md
+└── .gitignore
 ```
 
-This is a high-level guide. Consult the repository for the exact current file tree as development continues.
+**Note:** The `.env` files are local configuration files and must not be committed to Git. The tree above illustrates their local presence.
 
 ## Microservice Responsibilities
 
@@ -287,41 +359,53 @@ Authorization: Bearer <JWT>
 
 ## Application Workflows
 
-### Customer Login
+### Customer Registration and Login
 
-1. Customer enters email and password in React.
-2. Frontend sends a login request to Auth Service.
-3. Auth Service verifies credentials.
-4. Auth Service returns a JWT and customer details.
-5. Frontend stores the token and user information.
-6. Customer Dashboard becomes visible.
-7. The frontend sends the JWT with protected API requests.
+1. Customer enters registration or login details in React.
+2. Frontend sends the request to Auth Service.
+3. Auth Service validates the credentials.
+4. Passwords are securely hashed using bcrypt during registration.
+5. Auth Service returns a JWT and customer details after successful login.
+6. Frontend stores the token and user information.
+7. Customer Dashboard becomes visible.
+8. The frontend sends the JWT with protected API requests.
+
+### Medicine and Cart Workflow
+
+1. Customer opens the medicine catalog.
+2. Frontend retrieves medicines from Medicine Service.
+3. Customer adds medicines to the cart.
+4. Medicine Service handles cart operations.
+5. Customer can view the cart, update quantities, remove items, and view the total.
 
 ### Payment Workflow
 
-1. Customer selects medicines.
-2. Frontend sends cart requests to Medicine Service.
+1. Customer proceeds to checkout.
+2. Frontend sends the selected payment method to Payment Service.
 3. Payment Service retrieves the authenticated customer's profile from Auth Service.
-4. Payment Service retrieves the cart from Medicine Service.
-5. Payment Service calculates the amount.
+4. Payment Service retrieves the customer's cart from Medicine Service.
+5. Payment Service calculates the order amount.
 6. A dummy payment is recorded.
-7. A PDF receipt is generated.
-8. Medicine Service is asked to clear the cart.
+7. An order ID and transaction ID are generated.
+8. Medicine Service is asked to clear the cart after successful payment.
+9. Customer receives payment confirmation.
+10. A branded PDF receipt can be downloaded.
+11. Customer can view payment history and download previous receipts.
 
-## Local Setup
+## Local Development Setup
 
 ### Prerequisites
 
 Install:
 
 - Git
-- Node.js (Node.js 20 or newer recommended)
+- Node.js 20 or newer recommended
 - npm
 - VS Code or another code editor
 
 The current development version uses in-memory data stores, so a separate database is not required yet.
 
-### 1. Clone the repository
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/Srijangupta60/AWS-Three-Microservice-Project.git
@@ -329,7 +413,7 @@ git clone https://github.com/Srijangupta60/AWS-Three-Microservice-Project.git
 cd AWS-Three-Microservice-Project
 ```
 
-### 2. Install dependencies
+### 2. Install Dependencies
 
 Install each application's dependencies:
 
@@ -353,7 +437,7 @@ cd frontend
 npm install
 ```
 
-### 3. Configure environment variables
+### 3. Configure Environment Variables
 
 Create the required local `.env` files for the backend services.
 
@@ -366,8 +450,6 @@ Do not commit:
 - JWT secrets.
 - API keys.
 - Other sensitive credentials.
-
-An `.env.example` file with safe placeholder values will be added as configuration is finalized.
 
 ### 4. Start Auth Service
 
@@ -413,47 +495,257 @@ npm run dev
 
 Open the local URL printed by Vite.
 
-For the current development setup, this has been `http://localhost:5174/`. If the default port is available, Vite may use `http://localhost:5173/` instead.
+The development URL is generally:
+
+- `http://localhost:5173/`
+- `http://localhost:5174/` if the default port is already occupied.
 
 Keep all four development servers running while testing the application.
 
-### 8. Test the application
+## Docker and Docker Compose
 
-1. Open the frontend.
-2. Register a customer account.
-3. Log in.
-4. Confirm that the customer Dashboard appears.
-5. Confirm that the medicine catalog is displayed.
+MEDICAP is containerized into four independent Docker images:
 
-Additional end-to-end cart and payment testing instructions will be added as the frontend workflow is completed.
+1. Auth Service.
+2. Medicine Service.
+3. Payment Service.
+4. Shared React Frontend served by Nginx.
 
-## Environment and Security Notes
+Docker Compose runs all four containers together and provides networking between the backend services.
+
+### Docker Prerequisites
+
+Install:
+
+- Docker Desktop or Docker Engine.
+- Docker Compose.
+
+Verify the installation:
+
+```bash
+docker --version
+docker compose version
+```
+
+### Docker Images and Ports
+
+| Component | Docker Image | Host Port | Container Port |
+|---|---|---:|---:|
+| Auth Service | `medicap-auth-service:1.0` | 5001 | 5001 |
+| Medicine Service | `medicap-medicine-service:1.0` | 5002 | 5002 |
+| Payment Service | `medicap-payment-service:1.0` | 5003 | 5003 |
+| Frontend | `medicap-frontend:1.0` | 3000 | 80 |
+
+### Docker Compose Configuration
+
+The root `docker-compose.yml` defines all four services.
+
+```yaml
+services:
+
+  # Auth Service
+  auth-service:
+    build:
+      context: ./services/auth-service
+    image: medicap-auth-service:1.0
+    env_file:
+      - ./services/auth-service/.env
+    ports:
+      - "5001:5001"
+
+  # Medicine Service
+  medicine-service:
+    build:
+      context: ./services/medicine-service
+    image: medicap-medicine-service:1.0
+    env_file:
+      - ./services/medicine-service/.env
+    ports:
+      - "5002:5002"
+
+  # Payment Service
+  payment-service:
+    build:
+      context: ./services/payment-service
+    image: medicap-payment-service:1.0
+    env_file:
+      - ./services/payment-service/.env
+    environment:
+      AUTH_SERVICE_URL: http://auth-service:5001
+      MEDICINE_SERVICE_URL: http://medicine-service:5002
+    ports:
+      - "5003:5003"
+    depends_on:
+      - auth-service
+      - medicine-service
+
+  # React Frontend with Nginx
+  frontend:
+    build:
+      context: ./frontend
+    image: medicap-frontend:1.0
+    ports:
+      - "3000:80"
+    depends_on:
+      - auth-service
+      - medicine-service
+      - payment-service
+```
+
+### Start the Complete Application
+
+Run the following command from the project root:
+
+```bash
+docker compose up -d --build
+```
+
+This command:
+
+- Builds the four Docker images.
+- Creates the default Docker Compose network.
+- Creates and starts the four containers.
+- Connects the containers to the Compose network.
+
+### Verify Running Containers
+
+```bash
+docker compose ps
+```
+
+All four services should be running.
+
+### Access MEDICAP
+
+Open the frontend in your browser:
+
+```text
+http://localhost:3000
+```
+
+You can now test registration, login, medicine browsing, cart operations, dummy checkout, payment history, and PDF receipt downloads.
+
+### View Container Logs
+
+View logs from all services:
+
+```bash
+docker compose logs -f
+```
+
+View logs for an individual service:
+
+```bash
+docker compose logs -f auth-service
+```
+
+```bash
+docker compose logs -f medicine-service
+```
+
+```bash
+docker compose logs -f payment-service
+```
+
+```bash
+docker compose logs -f frontend
+```
+
+### Stop the Application
+
+```bash
+docker compose down
+```
+
+This stops and removes the containers and the default Compose network. It does not remove the built images.
+
+To start the existing stack again:
+
+```bash
+docker compose up -d
+```
+
+### Docker Networking
+
+Docker Compose automatically creates a shared default network for the application.
+
+Containers can communicate with one another using their Compose service names.
+
+For example, the Payment Service uses:
+
+```text
+http://auth-service:5001
+http://medicine-service:5002
+```
+
+These are internal Docker network addresses. The Payment Service does not need to use `localhost` to reach the other containers.
+
+The browser-based React frontend uses the published host ports:
+
+```text
+http://localhost:5001
+http://localhost:5002
+http://localhost:5003
+```
+
+This is because the browser runs outside the Docker network.
+
+**Important:** Docker Compose `depends_on` controls startup order, but it does not guarantee that a dependency is fully ready to accept requests.
+
+### Environment Variables in Docker
+
+Backend `.env` files are loaded into containers using the Compose `env_file` configuration.
+
+The `.dockerignore` files exclude `.env` files from Docker build contexts.
+
+This keeps local secrets out of the built images while allowing the containers to receive their runtime configuration.
+
+### Docker Storage Note
+
+The current MEDICAP application uses in-memory data stores.
+
+No persistent Docker volumes have been configured for application data.
+
+As a result, restarting or recreating the relevant service can reset:
+
+- Customer accounts.
+- Medicine and cart data.
+- Payment history.
+
+Persistent database storage can be introduced in a future implementation stage.
+
+## Environment Configuration and Security
 
 - JWT signing and verification secrets must match between relevant backend services.
 - Customer passwords are hashed using bcrypt.
 - Never store plaintext passwords.
 - The current frontend stores JWTs in local storage for learning purposes. This is not a universal production security recommendation.
 - Never commit environment files or credentials.
+- Backend `.env` files are passed to containers at runtime through Docker Compose.
+- `.dockerignore` excludes `.env` files from Docker build contexts.
 - Payments are simulated, not real.
-- Current service URLs are configured for local development.
+- Local browser access uses published host ports.
+- Container-to-container communication uses Docker Compose service names.
 
 ## Current Limitations
 
-The project is still under development.
+The current implementation is designed for learning and local development.
 
 - Customer accounts are stored in memory.
 - Medicine and cart data are stored in memory.
 - Payment history is stored in memory.
-- Restarting services can reset their in-memory data.
+- Restarting or recreating relevant services can reset their in-memory data.
 - No real payment gateway is integrated.
-- Frontend cart and checkout workflows are not complete.
-- Docker, Kubernetes, Istio, and CI/CD have not yet been implemented.
+- No persistent database has been implemented yet.
+- Kubernetes deployment is not implemented yet.
+- Istio service mesh is not implemented yet.
+- CI/CD pipelines are not implemented yet.
 
 These limitations will be updated as the project evolves.
 
 ## Roadmap
 
-### Application development
+### Application Development
 
 - [x] Create Auth Service.
 - [x] Implement customer registration and login.
@@ -469,25 +761,43 @@ These limitations will be updated as the project evolves.
 - [x] Connect login and registration to Auth Service.
 - [x] Display customer Dashboard.
 - [x] Connect medicine catalog to frontend.
-- [ ] Connect Add to Cart functionality.
-- [ ] Implement frontend cart view.
-- [ ] Implement checkout and payment flow.
-- [ ] Display payment history.
-- [ ] Add PDF receipt download to frontend.
+- [x] Connect Add to Cart functionality.
+- [x] Implement frontend cart view.
+- [x] Implement checkout and payment flow.
+- [x] Display payment history.
+- [x] Add PDF receipt download to frontend.
 
-### DevOps and deployment
+### Docker and Containerization
 
-- [ ] Create Dockerfile for Auth Service.
-- [ ] Create Dockerfile for Medicine Service.
-- [ ] Create Dockerfile for Payment Service.
-- [ ] Create Dockerfile for shared React frontend.
-- [ ] Build and test Docker images.
-- [ ] Run the containers together locally.
+- [x] Create Dockerfile for Auth Service.
+- [x] Create Dockerfile for Medicine Service.
+- [x] Create Dockerfile for Payment Service.
+- [x] Create Dockerfile for shared React frontend.
+- [x] Build and test Docker images.
+- [x] Run the containers together locally using Docker Compose.
+- [x] Verify inter-service communication through Docker networking.
+- [x] Test the complete customer workflow using Docker Compose.
+
+### Kubernetes and Deployment
+
 - [ ] Add Kubernetes manifests.
 - [ ] Deploy the application to Kubernetes.
+- [ ] Configure service discovery and networking.
+- [ ] Validate the complete application on Kubernetes.
+
+### Service Mesh
+
 - [ ] Introduce Istio service mesh.
-- [ ] Configure service-to-service traffic and security.
+- [ ] Configure service-to-service traffic management.
+- [ ] Explore service-to-service security using mTLS.
+- [ ] Explore observability and traffic policies.
+
+### CI/CD and Final Documentation
+
 - [ ] Implement CI/CD pipelines.
+- [ ] Automate Docker image builds.
+- [ ] Automate image publishing.
+- [ ] Automate deployment updates.
 - [ ] Document deployment and troubleshooting.
 - [ ] Validate the complete project from a clean clone.
 
@@ -516,48 +826,15 @@ At each major milestone, update:
 - Repository structure.
 - API documentation.
 - Environment variables and setup instructions.
+- Docker and deployment instructions.
 - Testing and verification steps.
 - Current limitations.
 - Completed and remaining roadmap items.
 
 The goal is to make MEDICAP reproducible and understandable for developers who have never worked on the project before.
 
-## Checkout and Payment Features
+---
 
-MEDICAP includes a simulated checkout and payment workflow integrated with the Payment Service.
+**MEDICAP — Learning Microservices, Docker, and DevOps Step by Step.**
 
-### Features
-
-- Checkout page with an order summary.
-- Dummy payment methods:
-  - UPI
-  - Credit/Debit Card
-  - Cash on Delivery
-- Payment processing through the Payment Service.
-- Automatic cart clearing after successful payment.
-- Payment success confirmation with order and transaction details.
-- PDF payment receipt generation and download.
-- Payment history for the logged-in customer.
-- Receipt downloads from payment history.
-
-### Payment Receipt
-
-Each successful dummy payment generates a PDF receipt containing:
-
-- MEDICAP branding and logo.
-- Customer name and email.
-- Order ID and transaction ID.
-- Transaction date and time.
-- Payment method and payment status.
-- Medicine names, quantities, and unit prices.
-- Subtotal and total amount.
-
-### Payment API Endpoints
-
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/api/payments` | Process a dummy payment |
-| GET | `/api/payments` | Retrieve customer payment history |
-| GET | `/api/payments/:transactionId/receipt` | Download PDF receipt |
-
-**Note:** Payments are simulated for learning purposes. No real payment gateway or money transfer is involved. Payment records are stored in memory and reset when the Payment Service restarts.
+Payments are simulated for learning purposes. No real payment gateway or money transfer is involved.
