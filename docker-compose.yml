@@ -1,0 +1,51 @@
+
+services:
+
+  # Auth Service
+  auth-service:
+    build:
+      context: ./services/auth-service
+    image: medicap-auth-service:1.0
+    env_file:
+      - ./services/auth-service/.env
+    ports:
+      - "5001:5001"
+
+  # Medicine Service
+  medicine-service:
+    build:
+      context: ./services/medicine-service
+    image: medicap-medicine-service:1.0
+    env_file:
+      - ./services/medicine-service/.env
+    ports:
+      - "5002:5002"
+
+  # Payment Service
+  payment-service:
+    build:
+      context: ./services/payment-service
+    image: medicap-payment-service:1.0
+    env_file:
+      - ./services/payment-service/.env
+    environment:
+      AUTH_SERVICE_URL: http://auth-service:5001
+      MEDICINE_SERVICE_URL: http://medicine-service:5002
+    ports:
+      - "5003:5003"
+    depends_on:
+      - auth-service
+      - medicine-service
+
+  # React Frontend with Nginx
+  frontend:
+    build:
+      context: ./frontend
+    image: medicap-frontend:1.0
+    ports:
+      - "3000:80"
+    depends_on:
+      - auth-service
+      - medicine-service
+      - payment-service
+
