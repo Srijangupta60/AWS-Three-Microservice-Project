@@ -1,0 +1,21 @@
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: auth-service-config
+data:
+  APP_ENV: "prod"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: medicine-service-config
+data:
+  APP_ENV: "prod"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: payment-service-config
+data:
+  APP_ENV: "prod"

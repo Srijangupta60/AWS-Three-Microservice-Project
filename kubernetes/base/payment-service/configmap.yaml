@@ -1,0 +1,12 @@
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: payment-service-config
+data:
+  PORT: "5003"
+  APP_ENV: "dev"
+  AWS_REGION: "us-east-2"
+  PAYMENTS_TABLE: "medicap-payments"
+  AUTH_SERVICE_URL: "http://auth-service:5001"
+  MEDICINE_SERVICE_URL: "http://medicine-service:5002"

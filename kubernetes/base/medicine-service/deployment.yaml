@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: medicine-service
+  labels:
+    app: medicine-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: medicine-service
+  template:
+    metadata:
+      labels:
+        app: medicine-service
+    spec:
+      serviceAccountName: medicine-service-sa
+      containers:
+        - name: medicine-service
+          image: medicap-medicine-service:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 5002
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: medicine-service-config
+            - secretRef:
+                name: medicine-service-secret

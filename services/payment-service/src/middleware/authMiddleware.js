@@ -15,6 +15,14 @@ const authenticateToken = (req, res, next) => {
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
+    const APP_ENV = process.env.APP_ENV || "dev";
+
+    if (decoded.env !== APP_ENV) {
+      return res.status(403).json({
+        message: "Token belongs to a different environment",
+      });
+    }
+
     req.user = decoded;
 
     next();

@@ -1,14 +1,20 @@
-const seedAdmin = require("./config/seedAdmin");
+
+require("dotenv").config();
+
 const express = require("express");
 const cors = require("cors");
-require("dotenv").config();
-const users = require("./config/userStore");
 
+const { GetCommand } = require("@aws-sdk/lib-dynamodb");
+const dynamoDB = require("./config/dynamodb");
+
+const seedAdmin = require("./config/seedAdmin");
 const authRoutes = require("./routes/authRoutes");
 
 const app = express();
 
 const PORT = process.env.PORT || 5001;
+const USERS_TABLE = process.env.USERS_TABLE || "medicap-users";
+const APP_ENV = process.env.APP_ENV || "dev";
 
 const {
   authenticateToken,
@@ -28,31 +34,47 @@ app.get("/health", (req, res) => {
   });
 });
 
-// Protected customer endpoint
-// Protected customer endpoint
+// Protected customer profile endpoint
 app.get(
   "/api/auth/profile",
   authenticateToken,
   authorizeRoles("CUSTOMER"),
-  (req, res) => {
-    const user = users.find((item) => item.id === req.user.id);
+  async (req, res) => {
+    try {
+      const result = await dynamoDB.send(
+        new GetCommand({
+          TableName: USERS_TABLE,
+          Key: {
+            email: `${APP_ENV}#${req.user.email}`,
+          },
+        })
+      );
 
-    if (!user) {
-      return res.status(404).json({
-        message: "Customer not found",
+      const user = result.Item;
+
+      if (!user) {
+        return res.status(404).json({
+          message: "Customer not found",
+        });
+      }
+
+      return res.status(200).json({
+        message: "Welcome to your MEDICAP customer profile",
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.emailAddress,
+          role: user.role,
+        },
+      });
+    } catch (error) {
+      console.error("Profile retrieval error:", error);
+
+      return res.status(500).json({
+        message: "Unable to retrieve customer profile",
       });
     }
-
-    res.status(200).json({
-      message: "Welcome to your MEDICAP customer profile",
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-      },
-    });
-  },
+  }
 );
 
 // Protected admin dashboard endpoint
@@ -65,7 +87,7 @@ app.get(
       message: "Welcome to the MEDICAP Admin Dashboard",
       user: req.user,
     });
-  },
+  }
 );
 
 // Authentication routes

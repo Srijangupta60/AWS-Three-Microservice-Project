@@ -1,0 +1,16 @@
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: medicine-service
+  labels:
+    app: medicine-service
+spec:
+  type: ClusterIP
+  selector:
+    app: medicine-service
+  ports:
+    - name: http
+      port: 5002
+      targetPort: 5002
+      protocol: TCP
