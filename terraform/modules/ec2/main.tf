@@ -119,7 +119,7 @@ resource "aws_instance" "devops_tools" {
 
     systemctl enable --now docker
 
-    usermod -aG docker ubuntu|
+    usermod -aG docker ubuntu
 
     # SonarQube Elasticsearch host requirements
       cat > /etc/sysctl.d/99-sonarqube.conf <<SYSCTL
@@ -128,7 +128,7 @@ resource "aws_instance" "devops_tools" {
       SYSCTL
 
       sysctl --system
-      
+
   EOF
 
   tags = {
