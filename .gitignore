@@ -12,3 +12,10 @@ npm-debug.log*
 # OS files
 .DS_Store
 Thumbs.db
+
+terraform.tfstate
+terraform.tfstate.backup
+terraform.tfvars
+terraform.tfvars.json
+.terraform/
+

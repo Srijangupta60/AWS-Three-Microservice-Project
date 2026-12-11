@@ -1,0 +1,20 @@
+
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - auth-service/deployment.yaml
+  - auth-service/service.yaml
+  - medicine-service/deployment.yaml
+  - medicine-service/service.yaml
+  - payment-service/deployment.yaml
+  - payment-service/service.yaml
+  - frontend/deployment.yaml
+  - frontend/service.yaml
+  - auth-service/configmap.yaml
+  - medicine-service/configmap.yaml
+  - payment-service/configmap.yaml
+  - auth-service/secret.yaml
+  - medicine-service/secret.yaml
+  - payment-service/secret.yaml
+

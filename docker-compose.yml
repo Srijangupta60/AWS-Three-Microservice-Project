@@ -10,6 +10,9 @@ services:
       - ./services/auth-service/.env
     ports:
       - "5001:5001"
+    depends_on:
+      dynamodb-local:
+        condition: service_healthy
 
   # Medicine Service
   medicine-service:
@@ -20,6 +23,9 @@ services:
       - ./services/medicine-service/.env
     ports:
       - "5002:5002"
+    depends_on:
+      dynamodb-local:
+        condition: service_healthy
 
   # Payment Service
   payment-service:
@@ -34,8 +40,12 @@ services:
     ports:
       - "5003:5003"
     depends_on:
-      - auth-service
-      - medicine-service
+      dynamodb-local:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+      medicine-service:
+        condition: service_started
 
   # React Frontend with Nginx
   frontend:
@@ -49,3 +59,21 @@ services:
       - medicine-service
       - payment-service
 
+  # Local DynamoDB for development
+  dynamodb-local:
+    image: amazon/dynamodb-local:latest
+    command: "-jar DynamoDBLocal.jar -sharedDb -dbPath ./data"
+    working_dir: /home/dynamodblocal
+    ports:
+      - "8000:8000"
+    volumes:
+      - dynamodb_data:/home/dynamodblocal/data
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8000'"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+volumes:
+  dynamodb_data:

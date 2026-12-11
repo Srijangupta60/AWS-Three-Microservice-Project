@@ -1,0 +1,12 @@
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: auth-service-config
+data:
+  PORT: "5001"
+  APP_ENV: "dev"
+  AWS_REGION: "us-east-2"
+  USERS_TABLE: "medicap-users"
+  ADMIN_NAME: "MEDICAP Admin"
+  ADMIN_EMAIL: "admin@medicap.com"
