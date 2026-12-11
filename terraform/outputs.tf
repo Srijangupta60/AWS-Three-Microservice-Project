@@ -213,15 +213,15 @@ output "github_actions_role_name" {
 
 output "devops_tools_instance_id" {
   description = "MEDICAP DevOps tooling EC2 instance ID"
-  value       = module.ec2.instance_id
+  value       = var.create_devops_ec2 ? module.ec2[0].instance_id : null
 }
 
 output "devops_tools_public_ip" {
   description = "MEDICAP DevOps tooling EC2 public IP"
-  value       = module.ec2.public_ip
+  value       = var.create_devops_ec2 ? module.ec2[0].public_ip : null
 }
 
 output "devops_tools_security_group_id" {
   description = "MEDICAP DevOps tooling security group ID"
-  value       = module.ec2.security_group_id
+  value       = var.create_devops_ec2 ? module.ec2[0].security_group_id : null
 }

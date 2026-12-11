@@ -136,3 +136,9 @@ variable "devops_admin_cidr" {
   description = "Administrator public IPv4 CIDR allowed to SSH into the tooling EC2"
   type        = string
 }
+
+variable "create_devops_ec2" {
+  description = "Whether to create the MEDICAP DevOps tooling EC2 instance"
+  type        = bool
+  default     = false
+}

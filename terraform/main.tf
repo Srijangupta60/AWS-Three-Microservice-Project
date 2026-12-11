@@ -169,6 +169,7 @@ module "helm_addons" {
 }
 
 module "ec2" {
+  count  = var.create_devops_ec2 ? 1 : 0
   source = "./modules/ec2"
 
   project_name = var.project_name

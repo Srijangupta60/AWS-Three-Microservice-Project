@@ -17,7 +17,7 @@ spec:
       serviceAccountName: auth-service-sa
       containers:
         - name: auth-service
-          image: medicap-auth-service:1.0
+          image: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/auth-service:1.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

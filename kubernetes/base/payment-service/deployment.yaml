@@ -18,7 +18,7 @@ spec:
       serviceAccountName: payment-service-sa
       containers:
         - name: payment-service
-          image: medicap-payment-service:1.0
+          image: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/payment-service:1.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

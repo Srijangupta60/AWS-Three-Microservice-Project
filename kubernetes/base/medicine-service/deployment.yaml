@@ -17,7 +17,7 @@ spec:
       serviceAccountName: medicine-service-sa
       containers:
         - name: medicine-service
-          image: medicap-medicine-service:1.0
+          image: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/medicine-service:1.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

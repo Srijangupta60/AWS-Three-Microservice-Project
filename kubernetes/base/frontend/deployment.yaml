@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: medicap-frontend:1.0
+          image: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/frontend:1.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
