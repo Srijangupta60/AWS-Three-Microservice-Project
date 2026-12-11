@@ -6,3 +6,10 @@ provider "aws" {
     tags = var.tags
   }
 }
+
+# Helm provider for EKS add-ons
+provider "helm" {
+  kubernetes = {
+    config_path = "~/.kube/config"
+  }
+}

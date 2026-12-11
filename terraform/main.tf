@@ -18,12 +18,20 @@ module "network" {
 
 # IAM policy module
 
+
 module "iam" {
   source = "./modules/iam"
 
   project_name = var.project_name
   tags         = var.tags
+
+  # GitHub Actions OIDC configuration
+  github_repository_subject = var.github_repository_subject
+
+  # Allow GitHub Actions to push to MEDICAP ECR repositories
+  ecr_repository_arns = module.ecr.repository_arns
 }
+
 
 # ECR module
 
@@ -140,3 +148,37 @@ module "workload_iam" {
   tags = var.tags
 }
 
+
+# --------------------------------------------------
+# HELM ADD-ONS
+# --------------------------------------------------
+
+module "helm_addons" {
+  count  = var.install_helm_addons ? 1 : 0
+  source = "./modules/helm-addons"
+
+  cluster_name            = module.eks.cluster_name
+  aws_region              = var.aws_region
+  vpc_id                  = module.network.vpc_id
+  alb_controller_role_arn = module.alb.alb_controller_role_arn
+
+  depends_on = [
+    module.eks,
+    module.alb
+  ]
+}
+
+module "ec2" {
+  source = "./modules/ec2"
+
+  project_name = var.project_name
+
+  vpc_id           = module.network.vpc_id
+  public_subnet_id = module.network.public_subnet_ids[0]
+
+  instance_type    = "c7i-flex.large"
+  root_volume_size = 30
+
+  key_name   = var.devops_key_name
+  admin_cidr = var.devops_admin_cidr
+}

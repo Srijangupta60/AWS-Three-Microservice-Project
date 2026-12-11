@@ -111,5 +111,28 @@ variable "cloudfront_price_class" {
 variable "cloudfront_origin_protocol_policy" {
   description = "Protocol used between CloudFront and ALB"
   type        = string
-  default     = "https-only"
+  default     = "http-only"
+}
+
+variable "install_helm_addons" {
+  description = "Whether to install AWS Load Balancer Controller and Argo CD"
+  type        = bool
+  default     = false
+}
+
+variable "github_repository_subject" {
+  description = "GitHub immutable OIDC subject allowed to assume the CI/CD role"
+  type        = string
+
+  default = "repo:Srijangupta60@76093296/AWS-Three-Microservice-Project@1480441785:ref:refs/heads/*"
+}
+
+variable "devops_key_name" {
+  description = "Existing EC2 key pair name for MEDICAP DevOps tooling"
+  type        = string
+}
+
+variable "devops_admin_cidr" {
+  description = "Administrator public IPv4 CIDR allowed to SSH into the tooling EC2"
+  type        = string
 }

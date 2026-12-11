@@ -1,0 +1,290 @@
+
+name: MEDICAP CI/CD Pipeline
+
+on:
+  # Automatically validate and publish images from non-main branches.
+  push:
+    branches-ignore:
+      - main
+    paths-ignore:
+      - "kubernetes/overlays/**"
+
+  # Manually select a branch and deployment environment.
+  workflow_dispatch:
+    inputs:
+      deploy_environment:
+        description: "Select the deployment environment"
+        required: true
+        type: choice
+        default: none
+        options:
+          - none
+          - dev
+          - qe
+          - prod
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: us-east-2
+
+jobs:
+
+  # ==================================================
+  # JOB 1 - QUALITY CHECKS AND SOURCE SECURITY
+  # ==================================================
+
+  quality-and-source-scan:
+    name: Quality Checks and Source Scan
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Only allow deployments from main.
+      - name: Validate Deployment Branch
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_environment != 'none' }}
+        env:
+          DEPLOY_ENV: ${{ inputs.deploy_environment }}
+        run: |
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::Deployments are only allowed from the main branch."
+            echo "Selected branch: $GITHUB_REF"
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Frontend Dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Frontend Lint
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Frontend Production Build
+        working-directory: frontend
+        run: npm run build
+
+      - name: Validate Backend JavaScript Syntax
+        run: |
+          find services -type f -name "*.js" -print0 |
+            xargs -0 -r -n 1 node --check
+
+      # Trivy scans dependencies, secrets and configuration.
+      - name: Trivy Filesystem Scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+
+      # Community Build: main branch analysis only.
+      - name: SonarQube Code Analysis
+        if: ${{ github.ref == 'refs/heads/main' }}
+        uses: SonarSource/sonarqube-scan-action@v8.5.1
+        env:
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.projectKey=medicap
+            -Dsonar.sources=services,frontend
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.qualitygate.timeout=600
+
+  # ==================================================
+  # JOB 2 - BUILD, IMAGE SECURITY AND ECR PUBLISHING
+  # ==================================================
+
+  build-scan-push:
+    name: Build, Scan and Push Images
+    runs-on: ubuntu-24.04
+
+    needs:
+      - quality-and-source-scan
+
+    permissions:
+      contents: read
+      id-token: write
+
+    outputs:
+      image_tag: ${{ steps.image-tag.outputs.image_tag }}
+      ecr_registry: ${{ steps.login-ecr.outputs.registry }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Generate Docker Image Tag
+        id: image-tag
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          IMAGE_TAG="${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}-${SHORT_SHA}"
+
+          echo "IMAGE_TAG=${IMAGE_TAG}" >> "$GITHUB_ENV"
+          echo "image_tag=${IMAGE_TAG}" >> "$GITHUB_OUTPUT"
+
+          echo "MEDICAP image tag: ${IMAGE_TAG}"
+
+      # Build all four images using our separate script.
+      - name: Build MEDICAP Docker Images
+        run: bash scripts/ci/build-images.sh
+        env:
+          IMAGE_TAG: ${{ steps.image-tag.outputs.image_tag }}
+
+      # Scan Auth Service.
+      - name: Trivy Auth Service Image Scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: medicap-auth-service:${{ steps.image-tag.outputs.image_tag }}
+          severity: HIGH,CRITICAL
+          vuln-type: os,library
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+
+      # Scan Medicine Service.
+      - name: Trivy Medicine Service Image Scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: medicap-medicine-service:${{ steps.image-tag.outputs.image_tag }}
+          severity: HIGH,CRITICAL
+          vuln-type: os,library
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+          skip-setup-trivy: true
+
+      # Scan Payment Service.
+      - name: Trivy Payment Service Image Scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: medicap-payment-service:${{ steps.image-tag.outputs.image_tag }}
+          severity: HIGH,CRITICAL
+          vuln-type: os,library
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+          skip-setup-trivy: true
+
+      # Scan Frontend.
+      - name: Trivy Frontend Image Scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: medicap-frontend:${{ steps.image-tag.outputs.image_tag }}
+          severity: HIGH,CRITICAL
+          vuln-type: os,library
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+          skip-setup-trivy: true
+
+      # AWS authentication happens only after all scans pass.
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: MEDICAP-GitHub-Actions
+          allowed-account-ids: "435636068607"
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2.1.7
+
+      # Push only approved images.
+      - name: Push MEDICAP Images to ECR
+        run: bash scripts/ci/push-images.sh
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ steps.image-tag.outputs.image_tag }}
+
+  # ==================================================
+  # JOB 3 - UPDATE GITOPS MANIFESTS
+  # ==================================================
+
+  update-gitops:
+    name: Update Selected Environment
+    runs-on: ubuntu-24.04
+
+    needs:
+      - build-scan-push
+
+    # Deployment is allowed only from main and after manual selection.
+    if: >-
+      ${{
+        github.event_name == 'workflow_dispatch' &&
+        github.ref == 'refs/heads/main' &&
+        inputs.deploy_environment != 'none'
+      }}
+
+    environment:
+      name: ${{ inputs.deploy_environment }}
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout Main Branch
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Install Kustomize
+        env:
+          KUSTOMIZE_VERSION: v5.8.3
+        run: |
+          curl -fsSLo /tmp/kustomize.tar.gz \
+            "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/${KUSTOMIZE_VERSION}/kustomize_${KUSTOMIZE_VERSION}_linux_amd64.tar.gz"
+
+          tar -xzf /tmp/kustomize.tar.gz -C /tmp
+
+          sudo install /tmp/kustomize /usr/local/bin/kustomize
+
+          kustomize version
+
+      # Update only the selected overlay.
+      - name: Update Selected Environment Images
+        run: bash scripts/ci/update-kustomize-images.sh
+        env:
+          DEPLOY_ENV: ${{ inputs.deploy_environment }}
+          ECR_REGISTRY: ${{ needs.build-scan-push.outputs.ecr_registry }}
+          IMAGE_TAG: ${{ needs.build-scan-push.outputs.image_tag }}
+
+      # Commit and push the GitOps changes to main.
+      - name: Commit and Push GitOps Changes
+        env:
+          DEPLOY_ENV: ${{ inputs.deploy_environment }}
+          IMAGE_TAG: ${{ needs.build-scan-push.outputs.image_tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          MANIFEST_PATH="kubernetes/overlays/${DEPLOY_ENV}/kustomization.yaml"
+
+          git add "$MANIFEST_PATH"
+
+          if git diff --cached --quiet; then
+            echo "No image changes to commit."
+            exit 0
+          fi
+
+          git commit -m "chore(gitops): deploy ${DEPLOY_ENV} images ${IMAGE_TAG}"
+
+          git push origin HEAD:main
