@@ -1,0 +1,219 @@
+
+name: MEDICAP CI/CD Pipeline
+
+on:
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+    inputs:
+      deploy_environment:
+        description: "Select deployment environment"
+        required: true
+        type: choice
+        options:
+          - dev
+          - qe
+          - prod
+        default: dev
+
+permissions:
+  contents: read
+
+jobs:
+
+  # ------------------------------------------
+  # JOB 1: QUALITY CHECKS AND SOURCE SCAN
+  # ------------------------------------------
+  quality-and-source-scan:
+    name: Quality Checks and Source Scan
+    runs-on: ubuntu-latest
+    continue-on-error: true
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Frontend lint
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Frontend build
+        working-directory: frontend
+        run: npm run build
+
+      - name: Backend source checks
+        run: |
+          for service in auth-service medicine-service payment-service; do
+            echo "Checking $service"
+
+            npx --yes eslint@10 --no-config-lookup --no-ignore \
+              --rule 'no-unused-vars: warn' \
+              "services/$service/src" || true
+          done
+
+      - name: Trivy filesystem scan
+        uses: aquasecurity/trivy-action@master
+        continue-on-error: true
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: table
+          exit-code: "1"
+          severity: HIGH,CRITICAL
+
+      - name: SonarQube scan
+        uses: SonarSource/sonarqube-scan-action@v6
+        continue-on-error: true
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+
+  # ------------------------------------------
+  # JOB 2: BUILD, SCAN AND PUBLISH IMAGES
+  # ------------------------------------------
+  build-scan-publish:
+    name: Build, Scan and Publish Images
+    needs: quality-and-source-scan
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
+    outputs:
+      image_tag: ${{ steps.image-tag.outputs.image_tag }}
+      ecr_registry: ${{ steps.login-ecr.outputs.registry }}
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Generate environment-specific image tag
+        id: image-tag
+        env:
+          DEPLOY_ENV: ${{ inputs.deploy_environment }}
+        run: |
+          ENVIRONMENT="${DEPLOY_ENV:-pr}"
+          IMAGE_TAG="${ENVIRONMENT}-${GITHUB_SHA::7}"
+
+          echo "image_tag=${IMAGE_TAG}" >> "$GITHUB_OUTPUT"
+
+          echo "Environment: ${ENVIRONMENT}"
+          echo "Image tag: ${IMAGE_TAG}"
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build all MEDICAP images
+        env:
+          IMAGE_TAG: ${{ steps.image-tag.outputs.image_tag }}
+        run: |
+          chmod +x scripts/ci/build-images.sh
+          ./scripts/ci/build-images.sh
+
+      - name: Scan MEDICAP images
+        continue-on-error: true
+        env:
+          IMAGE_TAG: ${{ steps.image-tag.outputs.image_tag }}
+        run: |
+          for image in \
+            medicap-auth-service \
+            medicap-medicine-service \
+            medicap-payment-service \
+            medicap-frontend; do
+
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              aquasec/trivy:latest image \
+              --exit-code 1 \
+              --severity HIGH,CRITICAL \
+              "${image}:${IMAGE_TAG}"
+          done
+
+      - name: Configure AWS credentials
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-2
+
+      - name: Login to Amazon ECR
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Push images to ECR
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ steps.image-tag.outputs.image_tag }}
+        run: |
+          chmod +x scripts/ci/push-images.sh
+          ./scripts/ci/push-images.sh
+
+  # ------------------------------------------
+  # JOB 3: UPDATE SELECTED GITOPS OVERLAY
+  # ------------------------------------------
+  update-gitops:
+    name: Update Selected GitOps Overlay
+    needs: build-scan-publish
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout selected branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Setup Kustomize
+        run: |
+          KUSTOMIZE_VERSION="v5.8.3"
+
+          curl -sSfL \
+            "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/${KUSTOMIZE_VERSION}/kustomize_${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" \
+            -o /tmp/kustomize.tar.gz
+
+          tar -xzf /tmp/kustomize.tar.gz -C /tmp
+
+          sudo mv /tmp/kustomize /usr/local/bin/kustomize
+
+      - name: Update selected environment images
+        env:
+          DEPLOY_ENV: ${{ inputs.deploy_environment }}
+          ECR_REGISTRY: ${{ needs.build-scan-publish.outputs.ecr_registry }}
+          IMAGE_TAG: ${{ needs.build-scan-publish.outputs.image_tag }}
+        run: |
+          chmod +x scripts/ci/update-kustomize-images.sh
+          ./scripts/ci/update-kustomize-images.sh
+
+      - name: Commit and push GitOps changes
+        env:
+          DEPLOY_ENV: ${{ inputs.deploy_environment }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add "kubernetes/overlays/${DEPLOY_ENV}"
+
+          if git diff --cached --quiet; then
+            echo "No GitOps changes to commit."
+          else
+            git commit -m "ci: update ${DEPLOY_ENV} image tags"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

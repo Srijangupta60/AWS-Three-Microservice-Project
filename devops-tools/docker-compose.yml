@@ -1,0 +1,53 @@
+
+services:
+
+  # -----------------------------------------------
+  # SONARQUBE COMMUNITY BUILD
+  # -----------------------------------------------
+
+  sonarqube:
+    image: sonarqube:26.12.0.136340-community
+    container_name: medicap-sonarqube
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:9000:9000"
+
+    ulimits:
+      nofile:
+        soft: 131072
+        hard: 131072
+      nproc:
+        soft: 8192
+        hard: 8192
+
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data
+      - sonarqube_extensions:/opt/sonarqube/extensions
+      - sonarqube_logs:/opt/sonarqube/logs
+
+  # -----------------------------------------------
+  # ATLANTIS
+  # -----------------------------------------------
+
+  atlantis:
+    image: ghcr.io/runatlantis/atlantis:v0.49.0
+    container_name: medicap-atlantis
+    restart: unless-stopped
+
+    command:
+      - server
+      - --repo-allowlist=github.com/Srijangupta60/AWS-Three-Microservice-Project
+      - --default-tf-version=1.11.4
+
+    ports:
+      - "127.0.0.1:4141:4141"
+
+    volumes:
+      - atlantis_data:/home/atlantis/.atlantis
+
+volumes:
+  sonarqube_data:
+  sonarqube_extensions:
+  sonarqube_logs:
+  atlantis_data:

@@ -91,8 +91,8 @@ data "aws_iam_policy_document" "payment_assume_role" {
 
       values = [
         "system:serviceaccount:app-dev:payment-service-sa",
-"system:serviceaccount:app-qe:payment-service-sa",
-"system:serviceaccount:app-prod:payment-service-sa"
+        "system:serviceaccount:app-qe:payment-service-sa",
+        "system:serviceaccount:app-prod:payment-service-sa"
       ]
     }
   }

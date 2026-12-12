@@ -201,3 +201,27 @@ output "payment_service_role_arn" {
   description = "Payment service IAM role ARN"
   value       = module.workload_iam.payment_role_arn
 }
+output "github_actions_role_arn" {
+  description = "IAM role ARN used by GitHub Actions"
+  value       = module.iam.github_actions_role_arn
+}
+
+output "github_actions_role_name" {
+  description = "IAM role name used by GitHub Actions"
+  value       = module.iam.github_actions_role_name
+}
+
+output "devops_tools_instance_id" {
+  description = "MEDICAP DevOps tooling EC2 instance ID"
+  value       = var.create_devops_ec2 ? module.ec2[0].instance_id : null
+}
+
+output "devops_tools_public_ip" {
+  description = "MEDICAP DevOps tooling EC2 public IP"
+  value       = var.create_devops_ec2 ? module.ec2[0].public_ip : null
+}
+
+output "devops_tools_security_group_id" {
+  description = "MEDICAP DevOps tooling security group ID"
+  value       = var.create_devops_ec2 ? module.ec2[0].security_group_id : null
+}

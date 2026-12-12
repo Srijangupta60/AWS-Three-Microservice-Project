@@ -201,24 +201,92 @@ resource "aws_eks_addon" "vpc_cni" {
   ]
 }
 
+# --------------------------------------------------
+# CANONICAL UBUNTU EKS AMI
+# --------------------------------------------------
+
+data "aws_ami" "ubuntu_eks" {
+  most_recent = true
+  owners      = ["099720109477"]
+
+  filter {
+    name = "name"
+    values = [
+      "ubuntu-eks/k8s_${var.kubernetes_version}/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"
+    ]
+  }
+
+  filter {
+    name   = "architecture"
+    values = ["x86_64"]
+  }
+
+  filter {
+    name   = "state"
+    values = ["available"]
+  }
+}
 
 # --------------------------------------------------
-# EKS MANAGED NODE GROUP
+# UBUNTU WORKER LAUNCH TEMPLATE
 # --------------------------------------------------
 
-resource "aws_eks_node_group" "main" {
+resource "aws_launch_template" "ubuntu_workers" {
+  name_prefix   = "${var.cluster_name}-ubuntu-workers-"
+  image_id      = data.aws_ami.ubuntu_eks.id
+  instance_type = var.node_instance_type
+
+  update_default_version = true
+
+  user_data = base64encode(join("\n", [
+    "#!/bin/bash",
+    "/etc/eks/bootstrap.sh ${var.cluster_name}",
+    ""
+  ]))
+
+  block_device_mappings {
+    device_name = data.aws_ami.ubuntu_eks.root_device_name
+
+    ebs {
+      volume_size           = var.node_disk_size
+      volume_type           = "gp3"
+      encrypted             = true
+      delete_on_termination = true
+    }
+  }
+
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 2
+  }
+
+  tag_specifications {
+    resource_type = "instance"
+
+    tags = merge(var.tags, {
+      Name = "${var.cluster_name}-ubuntu-worker"
+    })
+  }
+}
+
+# --------------------------------------------------
+# UBUNTU EKS MANAGED NODE GROUP
+# --------------------------------------------------
+
+resource "aws_eks_node_group" "ubuntu" {
   cluster_name    = aws_eks_cluster.main.name
-  node_group_name = "${var.cluster_name}-workers"
+  node_group_name = "${var.cluster_name}-ubuntu-workers"
 
   node_role_arn = var.node_role_arn
+  subnet_ids    = var.private_subnet_ids
 
-  subnet_ids = var.private_subnet_ids
+  launch_template {
+    id      = aws_launch_template.ubuntu_workers.id
+    version = tostring(aws_launch_template.ubuntu_workers.latest_version)
+  }
 
-  ami_type       = "AL2023_x86_64_STANDARD"
-  capacity_type  = "ON_DEMAND"
-  instance_types = [var.node_instance_type]
-
-  disk_size = var.node_disk_size
+  capacity_type = "ON_DEMAND"
 
   scaling_config {
     desired_size = var.node_desired_size
@@ -232,17 +300,17 @@ resource "aws_eks_node_group" "main" {
 
   labels = {
     role = "general"
+    os   = "ubuntu"
   }
 
   tags = merge(var.tags, {
-    Name = "${var.cluster_name}-workers"
+    Name = "${var.cluster_name}-ubuntu-workers"
   })
 
   depends_on = [
     aws_eks_addon.vpc_cni
   ]
 }
-
 
 # --------------------------------------------------
 # EKS COREDNS ADD-ON
@@ -258,7 +326,7 @@ resource "aws_eks_addon" "coredns" {
   tags = var.tags
 
   depends_on = [
-    aws_eks_node_group.main
+    aws_eks_node_group.ubuntu
   ]
 }
 
@@ -277,7 +345,7 @@ resource "aws_eks_addon" "kube_proxy" {
   tags = var.tags
 
   depends_on = [
-    aws_eks_node_group.main
+    aws_eks_node_group.ubuntu
   ]
 }
 
@@ -298,7 +366,7 @@ resource "aws_eks_addon" "ebs_csi_driver" {
   tags = var.tags
 
   depends_on = [
-    aws_eks_node_group.main,
+    aws_eks_node_group.ubuntu,
     aws_iam_role_policy_attachment.ebs_csi
   ]
 }
