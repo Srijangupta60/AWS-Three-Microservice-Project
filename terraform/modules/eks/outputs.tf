@@ -30,13 +30,13 @@ output "oidc_provider_arn" {
 }
 
 output "node_group_arn" {
-  description = "EKS managed node group ARN"
-  value       = aws_eks_node_group.main.arn
+  description = "Ubuntu EKS managed node group ARN"
+  value       = aws_eks_node_group.ubuntu.arn
 }
 
 output "node_group_status" {
-  description = "EKS managed node group status"
-  value       = aws_eks_node_group.main.status
+  description = "Ubuntu EKS managed node group status"
+  value       = aws_eks_node_group.ubuntu.status
 }
 
 output "vpc_cni_role_arn" {
