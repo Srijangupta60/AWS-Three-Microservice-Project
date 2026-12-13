@@ -18,13 +18,13 @@ patches:
 images:
 - name: medicap-auth-service
   newName: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/auth-service
-  newTag: dev-c11fc87
+  newTag: dev-0bad7c6
 - name: medicap-frontend
   newName: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/frontend
-  newTag: dev-c11fc87
+  newTag: dev-0bad7c6
 - name: medicap-medicine-service
   newName: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/medicine-service
-  newTag: dev-c11fc87
+  newTag: dev-0bad7c6
 - name: medicap-payment-service
   newName: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/payment-service
-  newTag: dev-c11fc87
+  newTag: dev-0bad7c6
