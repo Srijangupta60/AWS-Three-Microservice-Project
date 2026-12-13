@@ -5,26 +5,26 @@ kind: Kustomization
 namespace: app-dev
 
 resources:
-  - ../../base
-  - namespace.yaml
-  - serviceaccounts.yaml
+- ../../base
+- namespace.yaml
+- serviceaccounts.yaml
 
 patches:
-  - path: frontend-service-patch.yaml
+- path: frontend-service-patch.yaml
+
+
+
 
 images:
-  - name: medicap-auth-service
-    newName: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/auth-service
-    newTag: "1.0"
-
-  - name: medicap-medicine-service
-    newName: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/medicine-service
-    newTag: "1.0"
-
-  - name: medicap-payment-service
-    newName: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/payment-service
-    newTag: "1.0"
-
-  - name: medicap-frontend
-    newName: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/frontend
-    newTag: "1.0"
+- name: medicap-auth-service
+  newName: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/auth-service
+  newTag: dev-c11fc87
+- name: medicap-frontend
+  newName: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/frontend
+  newTag: dev-c11fc87
+- name: medicap-medicine-service
+  newName: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/medicine-service
+  newTag: dev-c11fc87
+- name: medicap-payment-service
+  newName: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/payment-service
+  newTag: dev-c11fc87
