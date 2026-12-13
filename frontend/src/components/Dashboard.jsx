@@ -42,7 +42,7 @@ function Dashboard({ user, token, onLogout }) {
     const fetchMedicines = async () => {
       try {
         const response = await fetch(
-          'http://localhost:5002/api/medicines',
+          '/api/medicines',
           {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -67,7 +67,7 @@ function Dashboard({ user, token, onLogout }) {
     const fetchCart = async () => {
       try {
         const response = await fetch(
-          'http://localhost:5002/api/cart',
+          '/api/cart',
           {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -99,7 +99,7 @@ function Dashboard({ user, token, onLogout }) {
     setBusyMedicine(medicineId)
 
     try {
-      const response = await fetch('http://localhost:5002/api/cart', {
+      const response = await fetch('/api/cart', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -133,7 +133,7 @@ function Dashboard({ user, token, onLogout }) {
 
     try {
       const response = await fetch(
-        `http://localhost:5002/api/cart/${medicineId}`,
+        `/api/cart/${medicineId}`,
         {
           method: 'PUT',
           headers: {
@@ -166,7 +166,7 @@ function Dashboard({ user, token, onLogout }) {
 
     try {
       const response = await fetch(
-        `http://localhost:5002/api/cart/${medicineId}`,
+        `/api/cart/${medicineId}`,
         {
           method: 'DELETE',
           headers: {
@@ -197,7 +197,7 @@ function Dashboard({ user, token, onLogout }) {
 
     try {
       const response = await fetch(
-        'http://localhost:5002/api/cart',
+        '/api/cart',
         {
           method: 'DELETE',
           headers: {
@@ -234,7 +234,7 @@ function Dashboard({ user, token, onLogout }) {
 
     try {
       const response = await fetch(
-        'http://localhost:5003/api/payments',
+        '/api/payments',
         {
           method: 'POST',
           headers: {
@@ -269,7 +269,7 @@ function Dashboard({ user, token, onLogout }) {
       setPaymentError('')
 
       const response = await fetch(
-        `http://localhost:5003/api/payments/${transactionId}/receipt`,
+        `/api/payments/${transactionId}/receipt`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -306,7 +306,7 @@ function Dashboard({ user, token, onLogout }) {
 
     try {
       const response = await fetch(
-        'http://localhost:5003/api/payments',
+        '/api/payments',
         {
           headers: {
             Authorization: `Bearer ${token}`,
