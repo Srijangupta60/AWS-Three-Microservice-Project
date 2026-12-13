@@ -5,27 +5,27 @@ kind: Kustomization
 namespace: app-qe
 
 resources:
-  - ../../base
-  - namespace.yaml
-  - serviceaccounts.yaml
-  - ingress.yaml
+- ../../base
+- namespace.yaml
+- serviceaccounts.yaml
+- ingress.yaml
 
 patches:
-  - path: configmap-patch.yaml
+- path: configmap-patch.yaml
+
+
+
 
 images:
-  - name: medicap-auth-service
-    newName: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/auth-service
-    newTag: "1.0"
-
-  - name: medicap-medicine-service
-    newName: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/medicine-service
-    newTag: "1.0"
-
-  - name: medicap-payment-service
-    newName: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/payment-service
-    newTag: "1.0"
-
-  - name: medicap-frontend
-    newName: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/frontend
-    newTag: "1.0"
+- name: medicap-auth-service
+  newName: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/auth-service
+  newTag: qe-3c01ee7
+- name: medicap-frontend
+  newName: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/frontend
+  newTag: qe-3c01ee7
+- name: medicap-medicine-service
+  newName: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/medicine-service
+  newTag: qe-3c01ee7
+- name: medicap-payment-service
+  newName: 435636068607.dkr.ecr.us-east-2.amazonaws.com/medicap/payment-service
+  newTag: qe-3c01ee7
