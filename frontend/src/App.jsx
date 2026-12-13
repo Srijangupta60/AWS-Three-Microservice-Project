@@ -37,7 +37,7 @@ function App() {
       setIsLoading(true)
 
       const response = await fetch(
-        `http://localhost:5001/api/auth/${endpoint}`,
+        `/api/auth/${endpoint}`,
         {
           method: 'POST',
           headers: {

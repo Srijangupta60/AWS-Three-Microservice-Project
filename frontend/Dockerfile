@@ -1,4 +1,3 @@
-
 # Stage 1: Build the React application
 FROM node:22-alpine AS build
 
@@ -19,8 +18,11 @@ RUN npm run build
 # Stage 2: Serve the frontend using Nginx
 FROM nginx:alpine
 
-# Copy production build to Nginx web directory
+# Copy production React build
 COPY --from=build /app/dist /usr/share/nginx/html
+
+# Copy custom Nginx configuration
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 # Expose frontend port
 EXPOSE 80
